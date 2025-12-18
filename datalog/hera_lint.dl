@@ -1,0 +1,78 @@
+// Hera Parameter Flow Analysis
+// Detects when parameters are used without being defined by a previous step
+
+// === INPUT FACTS ===
+
+// step(id, name, context)
+// context: 0 = Normal, 1 = InConditional, 2 = InLoop, 3 = InWith
+.decl step(id: number, name: symbol, context: number)
+.input step
+
+// step_input(step_id, param_name)
+// A step consumes/reads this parameter
+.decl step_input(step_id: number, param_name: symbol)
+.input step_input
+
+// step_output(step_id, param_name)
+// A step produces/outputs this parameter
+.decl step_output(step_id: number, param_name: symbol)
+.input step_output
+
+// flow(from_id, to_id)
+// Control flow edge: from_id executes before to_id
+.decl flow(from_id: number, to_id: number)
+.input flow
+
+// === HELPER RELATIONS ===
+
+// Filter out dummy facts (negative IDs used to ensure file creation)
+.decl valid_step(id: number, name: symbol, context: number)
+valid_step(Id, Name, Ctx) :- step(Id, Name, Ctx), Id >= 0.
+
+.decl valid_step_input(step_id: number, param_name: symbol)
+valid_step_input(Id, P) :- step_input(Id, P), Id >= 0.
+
+.decl valid_step_output(step_id: number, param_name: symbol)
+valid_step_output(Id, P) :- step_output(Id, P), Id >= 0.
+
+.decl valid_flow(from_id: number, to_id: number)
+valid_flow(From, To) :- flow(From, To), From >= 0, To >= 0.
+
+// === DERIVED RELATIONS ===
+
+// Transitive reachability: can_reach(a, b) means step a can reach step b
+.decl can_reach(from_id: number, to_id: number)
+can_reach(X, Y) :- valid_flow(X, Y).
+can_reach(X, Z) :- valid_flow(X, Y), can_reach(Y, Z).
+
+// A parameter is defined at a step if that step outputs it
+.decl defined_at(step_id: number, param_name: symbol)
+defined_at(S, P) :- valid_step_output(S, P).
+
+// A parameter is available at a step if it was defined by a step that can reach this step
+.decl available_at(step_id: number, param_name: symbol)
+available_at(S, P) :- can_reach(Def, S), defined_at(Def, P).
+
+// === OUTPUT RELATIONS ===
+
+// Error: Using undefined parameter in normal/with context
+// error(step_id, step_name, param_name)
+.decl error(step_id: number, step_name: symbol, param_name: symbol)
+.output error
+
+error(S, Name, P) :- 
+    valid_step(S, Name, Ctx),
+    valid_step_input(S, P),
+    !available_at(S, P),
+    (Ctx = 0 ; Ctx = 3).  // Normal or InWith
+
+// Warning: Using potentially undefined parameter in loop/conditional context
+// warning(step_id, step_name, param_name)
+.decl warning(step_id: number, step_name: symbol, param_name: symbol)
+.output warning
+
+warning(S, Name, P) :- 
+    valid_step(S, Name, Ctx),
+    valid_step_input(S, P),
+    !available_at(S, P),
+    (Ctx = 1 ; Ctx = 2).  // InConditional or InLoop

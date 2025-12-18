@@ -1,0 +1,8 @@
+resolver: lts-21.25
+packages:
+- .
+- souffle-haskell-4.0.0
+
+extra-deps:
+- profunctors-5.6.3@sha256:bfdb8c8b8cd4390e30219219edaff6ae7f428516f7338f0b7c39cb16b84bad2c,2408
+- language-python-0.5.8@sha256:4fa7b1d963d30e06f8173c264629cd7bf5cae968e16d5c9b25bcd7378ab18e08,2565
